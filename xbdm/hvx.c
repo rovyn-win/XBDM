@@ -15,12 +15,14 @@ const BYTE HvPeekPokeExp2[] = { // Encrypted
 	0x00, 0x00, 0x00, 0x00
 };
 
+// These service numbers stop at the kernels of 2012. Later ones moved them again:
+// 17559 installs with 0x72.
 #define HvxCall QWORD _declspec(naked)
 static HvxCall HvxExpansionInstall(DWORD PhysicalAddress, DWORD CodeSize) {
 	
 	if(XboxKrnlVersion->Build == 9199) {
 		__asm { li r0, 0x76 }
-	} else if(XboxKrnlVersion->Build == 12611 || XboxKrnlVersion->Build == 12625) {
+	} else if(XboxKrnlVersion->Build == 12611 || XboxKrnlVersion->Build == 12625 || XboxKrnlVersion->Build >= 14000) {
 		__asm { li r0, 0x70 }
 	} else if(XboxKrnlVersion->Build >= 13110) {
 		__asm { li r0, 0x6F }
@@ -36,7 +38,7 @@ static HvxCall HvxExpansionCall(DWORD ExpansionId, QWORD Param1, QWORD Param2, Q
 	
 	if(XboxKrnlVersion->Build == 9199) {
 		__asm { li r0, 0x77 }
-	} else if(XboxKrnlVersion->Build == 12611 || XboxKrnlVersion->Build == 12625) {
+	} else if(XboxKrnlVersion->Build == 12611 || XboxKrnlVersion->Build == 12625 || XboxKrnlVersion->Build >= 14000) {
 		__asm { li r0, 0x71 }
 	} else if(XboxKrnlVersion->Build >= 13110) {
 		__asm { li r0, 0x70 }
@@ -50,10 +52,17 @@ static HvxCall HvxExpansionCall(DWORD ExpansionId, QWORD Param1, QWORD Param2, Q
 
 HRESULT HvInitialize() {
 
-	// Allocate physcial memory for this expansion
-	VOID* pPhysExp = XPhysicalAlloc(0x1000, MAXULONG_PTR, 0, PAGE_READWRITE);
-	DWORD physExpAdd = MmGetPhysicalAddress(pPhysExp);
+	VOID* pPhysExp;
+	DWORD physExpAdd;
 	HRESULT result;
+
+	// The expansion isn't part of this source, so there may be nothing to install
+	if(!*(LPDWORD)HvPeekPokeExp)
+		return E_NOTIMPL;
+
+	// Allocate physcial memory for this expansion
+	pPhysExp = XPhysicalAlloc(0x1000, MAXULONG_PTR, 0, PAGE_READWRITE);
+	physExpAdd = MmGetPhysicalAddress(pPhysExp);
 
 	// Copy over our expansion data
 	ZeroMemory(pPhysExp, 0x1000);

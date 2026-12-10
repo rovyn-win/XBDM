@@ -328,6 +328,7 @@
     <None Include="xexd.xml" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="coz.c" />
     <ClCompile Include="dmbreak.c" />
     <ClCompile Include="dmexports.c" />
     <ClCompile Include="dmmain.c" />

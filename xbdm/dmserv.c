@@ -1946,7 +1946,7 @@ DMHRAPI HrSetMemory(LPCSTR szCommand, LPSTR szResponse,
 				pageValid = MmIsAddressValid((LPVOID)addr);
 			}
 			if(pageValid)
-				DmSetMemory((PVOID)addr, 1, &b, NULL);
+				FSetMemory(addr, b);
 			else
 			{
 				RtlSnprintf(szResponse, cchResponse, "set %d bytes", count);
@@ -2623,9 +2623,13 @@ DMHRAPI HrHwInfo(LPCSTR szCommand, LPSTR szResponse,
 DMHRAPI HrObjList(LPCSTR szCommand, LPSTR szResponse,
 	DWORD cchResponse, PDM_CMDCONT pdmcc)
 {
-	// coz.c is absent from the published source archive.
-	strcpy_s(szResponse, cchResponse, "objlist unavailable: missing upstream coz.c");
-	return E_NOTIMPL;
+	if(!pdmcc)
+		return E_FAIL;
+
+	// The listing goes straight to the socket, ahead of our response
+	CozListObjects("\\", CONTAINING_RECORD(pdmcc, DMCONN, dmcc)->s);
+
+	return XBDM_NOERR;
 }
 
 DMHRAPI HrSetDumpMode(LPCSTR szCommand, LPSTR szResponse,
@@ -2840,7 +2844,7 @@ DMHRAPI HrReportSystemInfo(PDM_CMDCONT pdmcc, LPSTR szResponse, DWORD cchRespons
 		strcat_s((char*)pdmcc->Buffer, pdmcc->BufferSize, sz);
 		break;
 	case 4:
-		RtlSnprintf((char*)pdmcc->Buffer, pdmcc->BufferSize, "BaseKrnl=%d.%d.%d.%d Krnl=%d.%d.%d.%d XDK=2.0.20353.0",
+		RtlSnprintf((char*)pdmcc->Buffer, pdmcc->BufferSize, "BaseKrnl=%d.%d.%d.%d Krnl=%d.%d.%d.%d XDK=2.0.21076.11",
 			XboxKrnlBaseVersion->Major, XboxKrnlBaseVersion->Minor, XboxKrnlBaseVersion->Build,
 			(XboxKrnlBaseVersion->ApprovalType << 8) + XboxKrnlBaseVersion->QFE,
 			XboxKrnlVersion->Major, XboxKrnlVersion->Minor, XboxKrnlVersion->Build,
@@ -3526,7 +3530,7 @@ DMHRAPI HrBreak(LPCSTR szCommand, LPSTR szResponse,
 DMHRAPI HrGetDebuggerVersion(LPCSTR szCommand, LPSTR szResponse,
 	DWORD cchResponse, PDM_CMDCONT pdmcc)
 {
-	strcpy_s(szResponse, cchResponse, "2.0.20353.0");
+	strcpy_s(szResponse, cchResponse, "2.0.21076.11");
 	return XBDM_NOERR;
 }
 

@@ -164,4 +164,7 @@ ULONG __stdcall ServerThread(LPVOID lpParam);
 int FSendLine(SOCKET s, LPCSTR fmt, ...);
 VOID FStopServ();
 
+// coz.c
+VOID CozListObjects(LPCSTR szDirectory, SOCKET s);
+
 #endif

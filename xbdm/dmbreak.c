@@ -978,7 +978,10 @@ BOOL FSetMemory(DWORD dwAddr, BYTE b)
 		*pAddr = b;
 
 		KeSweepIcacheRange((PVOID)pAddr, 1);
+#ifdef _DEBUG
+		// Only the debug PvDbgWriteCheck maps the address
 		MmDbgReleaseAddress((PVOID)pAddr, &h);
+#endif
 	}
 	else
 		fRet = FALSE;
@@ -1158,6 +1161,9 @@ ULONG_PTR DmpSetHardwareBreakpoint(DWORD Context)
 	if(Context)
 		KeSetSpecialPurposeRegister(SPR_DABRX, 3); // break enabled
 #else
+	if(!g_dmGlobals.bHypervisorEnabled)
+		return Context;
+
 	if(!Context)
 		HvPokeSPR(SPR_DABRX, 0); // break disabled
 

@@ -46,6 +46,10 @@ HRESULT FFileNameToObName(LPCSTR szFileName, CHAR *szObName, DWORD cchObName)
 		return E_INVALIDARG;
 	}
 
+	// Drives can also be named with an x prefix, such as xE: for E:
+	if(szFileName[0] == 'x' || szFileName[0] == 'X')
+		szFileName++;
+
 	strcpy_s(szName, sizeof(szName), szFileName);
 
 	for(cchName = 0;szName[cchName];cchName++)
@@ -197,6 +201,11 @@ DRIVE Drives[] =
 
 	{ "HDD",		"\\Device\\Harddisk0\\Partition1",			2 },
 	{ "DEVKIT",		"\\Device\\Harddisk0\\Partition1\\DEVKIT",	2 },
+
+	{ "A",			"\\Device\\Cdrom0",							0 },
+	{ "E",			"\\Device\\Harddisk0\\Partition1\\DEVKIT",	0 },
+	{ "Y",			"\\Device\\Harddisk0\\SystemPartition",		1 },
+	{ "Z",			"\\Device\\Harddisk0\\Partition1\\DEVKIT",	0 },
 
 	{ "MU0",		"\\Device\\Mu0",							2 },
 	{ "MU1",		"\\Device\\Mu1",							2 },

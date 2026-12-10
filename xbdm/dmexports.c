@@ -1095,8 +1095,8 @@ DMHRAPI DmGetSystemInfo(PDM_SYSTEM_INFO pdmGetSystemInfo)
 	
 	pdmGetSystemInfo->XDKVersion.Major = 2;
 	pdmGetSystemInfo->XDKVersion.Minor = 0;
-	pdmGetSystemInfo->XDKVersion.Build = 20353;
-	pdmGetSystemInfo->XDKVersion.Qfe = 0;
+	pdmGetSystemInfo->XDKVersion.Build = 21076;
+	pdmGetSystemInfo->XDKVersion.Qfe = 11;
 
 	pdmGetSystemInfo->dmSystemInfoFlags = (XboxHardwareInfo->Flags & 0x20) ? DM_XBOX_HW_FLAG_HDD : 0;
 

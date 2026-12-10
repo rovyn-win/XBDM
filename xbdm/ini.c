@@ -36,6 +36,8 @@ void FLoadGlobals()
 	st = FCreateFile(&hFile, GENERIC_READ | SYNCHRONIZE, "Hdd:\\xbdm.ini", NULL, 0, FILE_SHARE_READ, FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT);
 	if(FAILED(st))
 		st = FCreateFile(&hFile, GENERIC_READ | SYNCHRONIZE, "IntUsb:\\xbdm.ini", NULL, 0, FILE_SHARE_READ, FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT);
+	if(FAILED(st))
+		st = FCreateFile(&hFile, GENERIC_READ | SYNCHRONIZE, "Usb0:\\xbdm.ini", NULL, 0, FILE_SHARE_READ, FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT);
 
 	if(NT_SUCCESS(st))
 	{
@@ -84,12 +86,7 @@ void FLoadGlobals()
 		NtClose(hFile);
 	}
 	else
-	{
 		DbgPrint("[xbdm] unable to open settings file for reading, result 0x%08x\n", st);
-
-		if(st != STATUS_OBJECT_NAME_NOT_FOUND)
-			DebugBreak();
-	}
 }
 
 void FWriteGlobals()
@@ -111,6 +108,8 @@ void FWriteGlobals()
 	st = FCreateFile(&hFile, GENERIC_WRITE | SYNCHRONIZE, "Hdd:\\xbdm.ini", NULL, 0, 0, FILE_OVERWRITE_IF, FILE_SYNCHRONOUS_IO_NONALERT);
 	if(FAILED(st))
 		st = FCreateFile(&hFile, GENERIC_WRITE | SYNCHRONIZE, "IntUsb:\\xbdm.ini", NULL, 0, 0, FILE_OVERWRITE_IF, FILE_SYNCHRONOUS_IO_NONALERT);
+	if(FAILED(st))
+		st = FCreateFile(&hFile, GENERIC_WRITE | SYNCHRONIZE, "Usb0:\\xbdm.ini", NULL, 0, 0, FILE_OVERWRITE_IF, FILE_SYNCHRONOUS_IO_NONALERT);
 
 	if(NT_SUCCESS(st))
 	{
@@ -152,10 +151,7 @@ void FWriteGlobals()
 		FCloseFile(hFile, &inf);
 	}
 	else
-	{
 		DbgPrint("[xbdm] unable to open settings file for writing, result 0x%08x\n", st);
-		DebugBreak();
-	}
 
 	ExFreePool(inf.pbBuf);
 }
