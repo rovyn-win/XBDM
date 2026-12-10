@@ -31,7 +31,7 @@
 // The second legacy entry lets JRPC2 apply its getfile command filter.
 #define JRPC_LEGACY_GETFILE ((PDM_CMDPROC)0x9100E008)
 
-#define DM_BUILTIN_COMMANDS 62 // Update this when adding or removing commands in rgbcmd
+#define DM_BUILTIN_COMMANDS 61 // Update this when adding or removing commands in rgbcmd
 #define DM_MAX_COMMANDS 100 // Built-in commands, and those registered by plugins
 
 // Default custom data, contains useful stuffs

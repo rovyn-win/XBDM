@@ -3519,13 +3519,6 @@ DMHRAPI HrGetDebuggerVersion(LPCSTR szCommand, LPSTR szResponse,
 	return XBDM_NOERR;
 }
 
-DMHRAPI HrKhoungDm(LPCSTR szCommand, LPSTR szResponse,
-	DWORD cchResponse, PDM_CMDCONT pdmcc)
-{
-	VdDisplayFatalError(69);
-	return XBDM_NOERR;
-}
-
 DMHRAPI HrWhoMadeThis(LPCSTR szCommand, LPSTR szResponse,
 	DWORD cchResponse, PDM_CMDCONT pdmcc)
 {
@@ -3573,7 +3566,6 @@ DMCMD rgbcmd[DM_MAX_COMMANDS] =
 	{ "go",						DMPL_PRIV_CONTROL,					HrGo					}, // Continues all threads
 	{ "help",					0,									HrHelp					}, // Gets info on every command
 	{ "hwinfo",					0,									HrHwInfo				}, // Does some listing of stuff for cOz
-	{ "khoungdm",				DMPL_PRIV_CONTROL,					HrKhoungDm				}, // E69
 	{ "isdebugger",				DMPL_PRIV_CONTROL,					HrIsDebuggerAttached	}, // Gets info on the current debugger
 	{ "isstopped",				DMPL_PRIV_CONTROL,					HrIsThreadStopped		}, // Returns information on a stopped thread
 	{ "magicboot",				DMPL_PRIV_CONTROL,					HrMagicReboot			}, // Changes the currently running title, and/or reboots the console
