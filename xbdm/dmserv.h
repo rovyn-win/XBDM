@@ -31,8 +31,8 @@
 // The second legacy entry lets JRPC2 apply its getfile command filter.
 #define JRPC_LEGACY_GETFILE ((PDM_CMDPROC)0x9100E008)
 
-#define DMPL_PRIV_HVX (DMPL_PRIV_CONTROL | 0x0020) // Hypervisor expansion is required
-#define DMPL_PRIV_HVX_MASK 0x0020
+#define DM_BUILTIN_COMMANDS 62 // Update this when adding or removing commands in rgbcmd
+#define DM_MAX_COMMANDS 100 // Built-in commands, and those registered by plugins
 
 // Default custom data, contains useful stuffs
 typedef struct _DMCD

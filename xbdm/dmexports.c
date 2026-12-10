@@ -30,7 +30,7 @@ DMHRAPI DmStub()
 // XBDM plugins register custom network commands through ordinals 30 and 72.
 // Keep the registered command names in XBDM-owned storage so their lifetime
 // does not depend on the caller's temporary string buffer.
-static char rgchRegisteredCommands[37][64];
+static char rgchRegisteredCommands[DM_MAX_COMMANDS - DM_BUILTIN_COMMANDS][64];
 
 DMHRAPI DmRegisterCommandProcessorEx(LPCSTR szProcessor, PDM_CMDPROC pfn, BOOL fThread)
 {
@@ -46,7 +46,7 @@ DMHRAPI DmRegisterCommandProcessorEx(LPCSTR szProcessor, PDM_CMDPROC pfn, BOOL f
 		return E_INVALIDARG;
 
 	// Replace or unregister an existing plugin command by name.
-	for(i = 63; i < cchcmd; ++i)
+	for(i = DM_BUILTIN_COMMANDS; i < cchcmd; ++i)
 	{
 		if(!stricmp(rgbcmd[i].szName, szProcessor))
 		{
@@ -58,9 +58,9 @@ DMHRAPI DmRegisterCommandProcessorEx(LPCSTR szProcessor, PDM_CMDPROC pfn, BOOL f
 			// Compact the table while retaining the owned name buffers.
 			for(slot = i; slot + 1 < cchcmd; ++slot)
 			{
-				strcpy(rgchRegisteredCommands[slot - 63], rgchRegisteredCommands[slot - 62]);
+				strcpy(rgchRegisteredCommands[slot - DM_BUILTIN_COMMANDS], rgchRegisteredCommands[slot - DM_BUILTIN_COMMANDS + 1]);
 				rgbcmd[slot] = rgbcmd[slot + 1];
-				rgbcmd[slot].szName = rgchRegisteredCommands[slot - 63];
+				rgbcmd[slot].szName = rgchRegisteredCommands[slot - DM_BUILTIN_COMMANDS];
 			}
 			--cchcmd;
 			ZeroMemory(&rgbcmd[cchcmd], sizeof(DMCMD));
@@ -73,7 +73,7 @@ DMHRAPI DmRegisterCommandProcessorEx(LPCSTR szProcessor, PDM_CMDPROC pfn, BOOL f
 	if(cchcmd >= cchcmdmax)
 		return E_OUTOFMEMORY;
 
-	slot = cchcmd - 63;
+	slot = cchcmd - DM_BUILTIN_COMMANDS;
 	strcpy(rgchRegisteredCommands[slot], szProcessor);
 	rgbcmd[cchcmd].szName = rgchRegisteredCommands[slot];
 	rgbcmd[cchcmd].dwPriv = 0;

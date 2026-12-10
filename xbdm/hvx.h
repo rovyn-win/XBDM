@@ -113,10 +113,7 @@ HRESULT HvPokeBytes(QWORD Address, const void* Buffer, DWORD Size);
 QWORD   HvPeekSPR(SOC_SPRS SPR);
 QWORD   HvPokeSPR(SOC_SPRS SPR, QWORD Value);
 
-VOID	HvGetFuses(QWORD *Out);
-
 VOID    HvDumpFromMemory(CHAR* FilePath);
-VOID    HvDumpFuses(CHAR* FilePath);
 VOID    HvDump1Bl(CHAR* FilePath);
 
 #endif // _HVX_H

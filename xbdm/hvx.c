@@ -150,17 +150,6 @@ QWORD HvPokeSPR(SOC_SPRS SPR, QWORD Value) {
 	return HvxExpansionCall(HvPeekPokeExpID, POKE_SPR, SPR, Value, 0);
 }
 
-VOID HvGetFuses(QWORD *Out)
-{
-	int x;
-
-	for (x = 0; x < 12; x++) 
-	{
-		Out[x] = HvPeekQWORD(0x8000020000020000 + (x * 0x200));
-		
-	}
-}
-	
 VOID HvDumpFromMemory(CHAR* FilePath) {
 
 	// Create our output file
@@ -189,22 +178,6 @@ VOID HvDumpFromMemory(CHAR* FilePath) {
 	CloseHandle(fHandle);
 }
 	
-VOID HvDumpFuses(CHAR* FilePath) {
-
-	// Create our output file
-	HANDLE fHandle = CreateFile(FilePath, GENERIC_WRITE, FILE_SHARE_WRITE,
-		NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-
-	// Read each fuse set and dump it
-	QWORD fuseSet = 0; DWORD bytesWritten = 0;DWORD x;
-	for (x = 0; x < 12; x++) {
-		fuseSet = HvPeekQWORD(0x8000020000020000 + (x * 0x200));
-		WriteFile(fHandle, &fuseSet, 8, &bytesWritten, NULL);
-	}
-
-	// Close our output file
-	CloseHandle(fHandle);
-}
 VOID HvDump1Bl(CHAR* FilePath) {
 
 	// Create our output file

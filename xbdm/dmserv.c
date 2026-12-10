@@ -916,10 +916,6 @@ ULONG __stdcall ServerThread(LPVOID lpParam)
 
 				// Give all permssions, as we dont have locking yet
 				rgdmc[i].dwPriv = DMPL_PRIV_READ | DMPL_PRIV_WRITE | DMPL_PRIV_CONFIGURE | DMPL_PRIV_CONTROL;
-				
-				// Only give hypervisor access if its enabled
-				if(g_dmGlobals.bHypervisorEnabled)
-					rgdmc[i].dwPriv |= DMPL_PRIV_HVX_MASK;
 
 				// Say hello!
 				FSendLine(rgdmc[i].s, "201- connected");
@@ -3138,17 +3134,6 @@ DMHRAPI HrListThreadsEx(LPCSTR szCommand, LPSTR szResponse,
 	return hr;
 }
 
-DMHRAPI HrGetCpuKey(LPCSTR szCommand, LPSTR szResponse,
-	DWORD cchResponse, PDM_CMDCONT pdmcc)
-{
-	QWORD fuses[12];
-
-	HvGetFuses(fuses);
-
-	RtlSnprintf(szResponse, cchResponse, "%016I64X%016I64X", fuses[3], fuses[5]);
-	return XBDM_NOERR;
-}
-
 DMHRAPI HrContinueThread(LPCSTR szCommand, LPSTR szResponse,
 	DWORD cchResponse, PDM_CMDCONT pdmcc)
 {
@@ -3556,11 +3541,10 @@ DMHRAPI HrWhoMadeThis(LPCSTR szCommand, LPSTR szResponse,
 #define DMPL_PRIV_CONTROL For controlling the console (must have this to do ANYTHING debug related!!!)
 #define DMPL_PRIV_CONFIGURE For configuring the console
 #define DMPL_PRIV_MANAGE For managing the console (must have this to edit accounts!!!)
-#define DMPL_PRIV_HVX For ANYTHING that has to do with the hypervisor expansion(s)
 */
 // Reserve room for commands registered by external plugins such as JRPC2.
-// The first 63 entries are the built-in commands below.
-DMCMD rgbcmd[100] =
+// The first DM_BUILTIN_COMMANDS entries are the built-in commands below.
+DMCMD rgbcmd[DM_MAX_COMMANDS] =
 {
 	{ "altaddr",				DMPL_PRIV_READ,						HrGetAltAddr			}, // Gets the title ip address
 	{ "break",					DMPL_PRIV_CONTROL,					HrBreak					}, // Manages breakpoints
@@ -3580,7 +3564,6 @@ DMCMD rgbcmd[100] =
 	{ "dvdeject",				DMPL_PRIV_CONTROL,					HrDvdEject				}, // Opens or closes the dvd tray
 	{ "getconsoleid",			DMPL_PRIV_CONTROL,					HrGetConsoleId			}, // Gets the console id
 	{ "getcontext",				DMPL_PRIV_CONTROL,					HrGetContext			}, // Gets a thread context
-	{ "getcpukey",				DMPL_PRIV_HVX,						HrGetCpuKey				}, // Gets the cpu key
 	{ "getexecstate",			DMPL_PRIV_CONTROL,					HrGetExecState			}, // Displays the execution state
 	{ "getfile",				DMPL_PRIV_READ,						JRPC_LEGACY_GETFILE		}, // JRPC2 filters this legacy entry before Xbox->PC transfer
 	{ "getfileattributes",		DMPL_PRIV_READ,						HrGetFileAttr			}, // Gets file attributes
@@ -3626,5 +3609,5 @@ DMCMD rgbcmd[100] =
 	{ "walkmem",				DMPL_PRIV_CONTROL,					HrWalkMemory			}, // Lists memory and protection pages
 	{ "whomadethis",			DMPL_PRIV_CONTROL,					HrWhoMadeThis			}, // Guess who
 };
-int cchcmd = 63;
+int cchcmd = DM_BUILTIN_COMMANDS;
 const int cchcmdmax = (sizeof(rgbcmd) / sizeof(DMCMD));
