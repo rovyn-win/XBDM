@@ -25,11 +25,12 @@
 
 #define CONNECTION_MAX 8
 
-// JRPC2 detours this legacy entry to extend the consolefeatures command.
-// Its unpatched continuation branches to HrGetConsoleFeatures.
-#define JRPC_LEGACY_CONSOLE_FEATURES ((PDM_CMDPROC)0x9100BE30)
-// The second legacy entry lets JRPC2 apply its getfile command filter.
-#define JRPC_LEGACY_GETFILE ((PDM_CMDPROC)0x9100E008)
+// JRPC2 detours one of two legacy entries to extend the consolefeatures command.
+// This is the 2012 build's. It continues to the other one at 0x9100BE30, which
+// continues to HrGetConsoleFeatures.
+#define JRPC_LEGACY_CONSOLE_FEATURES ((PDM_CMDPROC)0x9100B820)
+// The same for its getfile command filter: 0x9100DB20, 0x9100E008, HrGetFile.
+#define JRPC_LEGACY_GETFILE ((PDM_CMDPROC)0x9100DB20)
 
 #define DM_BUILTIN_COMMANDS 61 // Update this when adding or removing commands in rgbcmd
 #define DM_MAX_COMMANDS 100 // Built-in commands, and those registered by plugins
