@@ -145,7 +145,7 @@ NTSTATUS FWriteText(HANDLE FileHandle, PINF pinf, LPCSTR fmt, ...)
 	return FWriteFile(FileHandle, szBuf, (ULONG)strlen(szBuf), pinf);
 }
 
-NTSTATUS FWriteFile(HANDLE FileHandle, PVOID Buffer, ULONG Length, PINF pinf)
+__declspec(noinline) NTSTATUS FWriteFile(HANDLE FileHandle, PVOID Buffer, ULONG Length, PINF pinf)
 {
 	IO_STATUS_BLOCK iosb;
 	NTSTATUS st = STATUS_SUCCESS;
@@ -179,7 +179,7 @@ NTSTATUS FWriteFile(HANDLE FileHandle, PVOID Buffer, ULONG Length, PINF pinf)
 	return st;
 }
 
-NTSTATUS FCloseFile(HANDLE FileHandle, PINF pinf)
+__declspec(noinline) NTSTATUS FCloseFile(HANDLE FileHandle, PINF pinf)
 {
 	IO_STATUS_BLOCK iosb;
 

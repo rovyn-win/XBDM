@@ -514,12 +514,8 @@ VOID DoReadWrite(PDMCONN pdmc, BOOL bCanRead)
 
 			if(j == cchcmd) // Command not found
 			{
-				SendHrSzResp(pdmc->s, XBDM_INVALIDCMD, SzStdResponse(XBDM_INVALIDCMD), sz);
-
-				memcpy(sz, pdmc->szRecv, dw - 1);
-				sz[dw - 1] = 0;
-
-				DbgPrint("[xbdm] unknown command \"%s\"\n", sz);
+				DoPluginCommand(pdmc, dw, sz, resp, sizeof(resp), "[xbdm] unknown command \"%s\"\n");
+				DM_NOP4 DM_NOP4 DM_NOP4 DM_NOP
 			}
 			else if((rgbcmd[j].dwPriv & pdmc->dwPriv) != rgbcmd[j].dwPriv)
 			{
@@ -727,7 +723,7 @@ VOID DoReadWrite(PDMCONN pdmc, BOOL bCanRead)
 	}
 }
 
-VOID AnswerName(SOCKET s)
+__declspec(noinline) VOID AnswerName(SOCKET s)
 {
 	struct {
 		BYTE bRequest;
@@ -738,6 +734,8 @@ VOID AnswerName(SOCKET s)
 	SOCKADDR_IN sin;
 	int cbAddr = sizeof(sin);
 	int cbPkt;
+
+	ZeroMemory(&nm, sizeof(nm));
 
 	cbPkt = recvfrom(s, (char*)&nm, sizeof(nm), 0, (SOCKADDR*)&sin, &cbAddr);
 	switch(nm.bRequest)
@@ -916,6 +914,10 @@ ULONG __stdcall ServerThread(LPVOID lpParam)
 
 				// Give all permssions, as we dont have locking yet
 				rgdmc[i].dwPriv = DMPL_PRIV_READ | DMPL_PRIV_WRITE | DMPL_PRIV_CONFIGURE | DMPL_PRIV_CONTROL;
+				
+				// Only give hypervisor access if its enabled
+				if(g_dmGlobals.bHypervisorEnabled)
+					rgdmc[i].dwPriv |= DMPL_PRIV_HVX_MASK;
 
 				// Say hello!
 				FSendLine(rgdmc[i].s, "201- connected");
@@ -1097,11 +1099,14 @@ DMHRAPI HrDrivemap(LPCSTR szCommand, LPSTR szResponse,
 
 DMHRAPI HrReportHelpInfo(PDM_CMDCONT pdmcc, LPSTR szResponse, DWORD cchResponse)
 {
-	if((int)pdmcd->cch >= cchcmd)
+	LPCSTR szName = SzNextCommand(&pdmcd->cch);
+
+	DM_NOP4 DM_NOP4 DM_NOP DM_NOP
+
+	if(!szName)
 		return XBDM_ENDOFLIST;
 
-	strcpy_s((char*)pdmcc->Buffer, pdmcc->BufferSize, rgbcmd[pdmcd->cch].szName);
-	pdmcd->cch++;
+	strcpy_s((char*)pdmcc->Buffer, pdmcc->BufferSize, szName);
 
 	return XBDM_NOERR;
 }
@@ -1964,7 +1969,7 @@ DMHRAPI HrReportModules(PDM_CMDCONT pdmcc, LPSTR szResponse, DWORD cchResponse)
 
 	if(FAILED(DmWalkLoadedModulesEx((PDM_WALK_MODULES*)&pdmcd->rgb, &dmnex)))
 	{
-		DmCloseLoadedModules((PDM_WALK_MODULES)pdmcd->rgb);
+		CloseWalkList(pdmcd->rgb);
 		pdmcc->BytesRemaining++;
 	}
 	
@@ -3134,6 +3139,15 @@ DMHRAPI HrListThreadsEx(LPCSTR szCommand, LPSTR szResponse,
 	return hr;
 }
 
+// Takes the place of getcpukey
+DMHRAPI HrRemovedCpuKey(LPCSTR szCommand, LPSTR szResponse,
+	DWORD cchResponse, PDM_CMDCONT pdmcc)
+{
+	DM_NOP4 DM_NOP4 DM_NOP4 DM_NOP4 DM_NOP4
+	strcpy_s(szResponse, cchResponse, "getcpukey is off");
+	return XBDM_INVALIDCMD;
+}
+
 DMHRAPI HrContinueThread(LPCSTR szCommand, LPSTR szResponse,
 	DWORD cchResponse, PDM_CMDCONT pdmcc)
 {
@@ -3194,7 +3208,7 @@ DMHRAPI HrIsThreadStopped(LPCSTR szCommand, LPSTR szResponse,
 	if(!FGetNamedDwParam(szCommand, "thread", &dwThreadId, szResponse))
 		return E_FAIL;
 
-	hr = DmIsThreadStopped(dwThreadId, &dmts);
+	hr = HrThreadStopped(dwThreadId, &dmts);
 
 	if(FAILED(hr))
 		return hr;
@@ -3221,7 +3235,7 @@ DMHRAPI HrSuspendThread(LPCSTR szCommand, LPSTR szResponse,
 	if(!FGetNamedDwParam(szCommand, "thread", &dwThreadId, szResponse))
 		return FALSE;
 
-	return DmSuspendThread(dwThreadId);
+	return HrSetSuspended(dwThreadId, TRUE);
 }
 
 DMHRAPI HrResumeThread(LPCSTR szCommand, LPSTR szResponse,
@@ -3235,7 +3249,7 @@ DMHRAPI HrResumeThread(LPCSTR szCommand, LPSTR szResponse,
 	if(!FGetNamedDwParam(szCommand, "thread", &dwThreadId, szResponse))
 		return FALSE;
 
-	return DmResumeThread(dwThreadId);
+	return HrSetSuspended(dwThreadId, FALSE);
 }
 
 DMHRAPI HrReportThreadInfo(PDM_CMDCONT pdmcc, LPSTR szResponse, DWORD cchResponse)
@@ -3294,7 +3308,7 @@ DMHRAPI HrReportModuleSections(PDM_CMDCONT pdmcc, LPSTR szResponse, DWORD cchRes
 	else if(FAILED(DmWalkModuleSections((PDM_WALK_MODSECT*)&pdmcd->rgb, pdmcd->sz, &pdmcd->dmsl)))
 	{
 		pdmcc->BytesRemaining++;
-		DmCloseModuleSections((PDM_WALK_MODSECT)pdmcd->rgb);
+		CloseWalkList(pdmcd->rgb);
 	}
 
 	return XBDM_NOERR;
@@ -3519,6 +3533,20 @@ DMHRAPI HrGetDebuggerVersion(LPCSTR szCommand, LPSTR szResponse,
 	return XBDM_NOERR;
 }
 
+// Takes the place of khoungdm
+DMHRAPI HrRemovedKhoungDm(LPCSTR szCommand, LPSTR szResponse,
+	DWORD cchResponse, PDM_CMDCONT pdmcc)
+{
+	DM_NOP4 DM_NOP DM_NOP DM_NOP
+	return E_NOTIMPL;
+}
+
+// Nothing uses this import now. Naming it keeps the others at their addresses.
+#pragma data_seg(".zdata")
+PVOID pfnUnused = VdDisplayFatalError;
+#pragma data_seg()
+#pragma comment(linker, "/include:pfnUnused")
+
 DMHRAPI HrWhoMadeThis(LPCSTR szCommand, LPSTR szResponse,
 	DWORD cchResponse, PDM_CMDCONT pdmcc)
 {
@@ -3535,14 +3563,14 @@ DMHRAPI HrWhoMadeThis(LPCSTR szCommand, LPSTR szResponse,
 #define DMPL_PRIV_CONFIGURE For configuring the console
 #define DMPL_PRIV_MANAGE For managing the console (must have this to edit accounts!!!)
 */
-// Reserve room for commands registered by external plugins such as JRPC2.
-// The first DM_BUILTIN_COMMANDS entries are the built-in commands below.
-DMCMD rgbcmd[DM_MAX_COMMANDS] =
+// A space in front of a name marks a removed command. Nothing can send it, and
+// its entry keeps the others where the 2012 build has them.
+DMCMD rgbcmd[DM_BUILTIN_COMMANDS] =
 {
 	{ "altaddr",				DMPL_PRIV_READ,						HrGetAltAddr			}, // Gets the title ip address
 	{ "break",					DMPL_PRIV_CONTROL,					HrBreak					}, // Manages breakpoints
 	{ "bye",					0,									HrEndConversation		}, // Ends the connection
-	{ "consolefeatures",		DMPL_PRIV_READ,						JRPC_LEGACY_CONSOLE_FEATURES }, // JRPC2 detours the legacy entry; otherwise reports the console features
+	{ "consolefeatures",		DMPL_PRIV_READ,						HrGetConsoleFeatures	}, // Reports the console features. JRPC2 hooks this
 	{ "consoletype",			DMPL_PRIV_READ,						HrGetConsoleType		}, // Gets the console type (test, dev)
 	{ "continue",				DMPL_PRIV_CONTROL,					HrContinueThread		}, // Continues a thread
 	{ "dbgname",				DMPL_PRIV_READ,						HrDbgName				}, // Gets the console name
@@ -3557,8 +3585,9 @@ DMCMD rgbcmd[DM_MAX_COMMANDS] =
 	{ "dvdeject",				DMPL_PRIV_CONTROL,					HrDvdEject				}, // Opens or closes the dvd tray
 	{ "getconsoleid",			DMPL_PRIV_CONTROL,					HrGetConsoleId			}, // Gets the console id
 	{ "getcontext",				DMPL_PRIV_CONTROL,					HrGetContext			}, // Gets a thread context
+	{ " getcpukey",				DMPL_PRIV_HVX,						HrRemovedCpuKey			},
 	{ "getexecstate",			DMPL_PRIV_CONTROL,					HrGetExecState			}, // Displays the execution state
-	{ "getfile",				DMPL_PRIV_READ,						JRPC_LEGACY_GETFILE		}, // JRPC2 filters this legacy entry before Xbox->PC transfer
+	{ "getfile",				DMPL_PRIV_READ,						HrGetFile				}, // Xbox->PC transfer. JRPC2 hooks this
 	{ "getfileattributes",		DMPL_PRIV_READ,						HrGetFileAttr			}, // Gets file attributes
 	{ "getmem",					DMPL_PRIV_CONTROL,					HrGetMemory				}, // Gets memory
 	{ "getmemex",				DMPL_PRIV_CONTROL,					HrGetMemoryEx			}, // Gets memory in data
@@ -3566,6 +3595,7 @@ DMCMD rgbcmd[DM_MAX_COMMANDS] =
 	{ "go",						DMPL_PRIV_CONTROL,					HrGo					}, // Continues all threads
 	{ "help",					0,									HrHelp					}, // Gets info on every command
 	{ "hwinfo",					0,									HrHwInfo				}, // Does some listing of stuff for cOz
+	{ " khoungdm",				DMPL_PRIV_CONTROL,					HrRemovedKhoungDm		},
 	{ "isdebugger",				DMPL_PRIV_CONTROL,					HrIsDebuggerAttached	}, // Gets info on the current debugger
 	{ "isstopped",				DMPL_PRIV_CONTROL,					HrIsThreadStopped		}, // Returns information on a stopped thread
 	{ "magicboot",				DMPL_PRIV_CONTROL,					HrMagicReboot			}, // Changes the currently running title, and/or reboots the console
@@ -3602,4 +3632,3 @@ DMCMD rgbcmd[DM_MAX_COMMANDS] =
 	{ "whomadethis",			DMPL_PRIV_CONTROL,					HrWhoMadeThis			}, // Guess who
 };
 int cchcmd = DM_BUILTIN_COMMANDS;
-const int cchcmdmax = (sizeof(rgbcmd) / sizeof(DMCMD));

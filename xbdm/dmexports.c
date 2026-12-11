@@ -27,87 +27,6 @@ DMHRAPI DmStub()
 	return E_FAIL;
 }
 
-// XBDM plugins register custom network commands through ordinals 30 and 72.
-// Keep the registered command names in XBDM-owned storage so their lifetime
-// does not depend on the caller's temporary string buffer.
-static char rgchRegisteredCommands[DM_MAX_COMMANDS - DM_BUILTIN_COMMANDS][64];
-
-DMHRAPI DmRegisterCommandProcessorEx(LPCSTR szProcessor, PDM_CMDPROC pfn, BOOL fThread)
-{
-	int i, slot;
-	size_t len;
-	(void)fThread;
-
-	if(!szProcessor || !szProcessor[0])
-		return E_INVALIDARG;
-
-	len = strlen(szProcessor);
-	if(len >= sizeof(rgchRegisteredCommands[0]))
-		return E_INVALIDARG;
-
-	// Replace or unregister an existing plugin command by name.
-	for(i = DM_BUILTIN_COMMANDS; i < cchcmd; ++i)
-	{
-		if(!stricmp(rgbcmd[i].szName, szProcessor))
-		{
-			if(pfn)
-			{
-				rgbcmd[i].pdmcp = pfn;
-				return XBDM_NOERR;
-			}
-			// Compact the table while retaining the owned name buffers.
-			for(slot = i; slot + 1 < cchcmd; ++slot)
-			{
-				strcpy(rgchRegisteredCommands[slot - DM_BUILTIN_COMMANDS], rgchRegisteredCommands[slot - DM_BUILTIN_COMMANDS + 1]);
-				rgbcmd[slot] = rgbcmd[slot + 1];
-				rgbcmd[slot].szName = rgchRegisteredCommands[slot - DM_BUILTIN_COMMANDS];
-			}
-			--cchcmd;
-			ZeroMemory(&rgbcmd[cchcmd], sizeof(DMCMD));
-			return XBDM_NOERR;
-		}
-	}
-
-	if(!pfn)
-		return XBDM_NOERR;
-	if(cchcmd >= cchcmdmax)
-		return E_OUTOFMEMORY;
-
-	slot = cchcmd - DM_BUILTIN_COMMANDS;
-	strcpy(rgchRegisteredCommands[slot], szProcessor);
-	rgbcmd[cchcmd].szName = rgchRegisteredCommands[slot];
-	rgbcmd[cchcmd].dwPriv = 0;
-	rgbcmd[cchcmd].pdmcp = pfn;
-	++cchcmd;
-	return XBDM_NOERR;
-}
-
-DMHRAPI DmRegisterCommandProcessor(LPCSTR szProcessor, PDM_CMDPROC pfn)
-{
-	return DmRegisterCommandProcessorEx(szProcessor, pfn, FALSE);
-}
-
-DMHRAPI DmGetProcAddress(HMODULE moduleHandle, DWORD ordinal, PVOID pAddress)
-{
-	NTSTATUS status;
-	if(!moduleHandle || !ordinal || !pAddress)
-		return E_INVALIDARG;
-	status = XexGetProcedureAddress(moduleHandle, ordinal, pAddress);
-	return NT_SUCCESS(status) ? XBDM_NOERR : XBDM_NOSUCHFILE;
-}
-
-XBDMAPI BOOL DmIsDebuggerPresent(void)
-{
-	return g_dmGlobals.bDebugging;
-}
-
-DMHRAPI DmSendNotificationString(LPCSTR sz)
-{
-	if(!sz) return E_INVALIDARG;
-	DbgPrint("%s", sz);
-	return XBDM_NOERR;
-}
-
 PVOID __stdcall DmAllocatePool(ULONG cb)
 {
 	return ExAllocatePoolWithTag(cb, 'xbdm');
@@ -121,11 +40,6 @@ PVOID __stdcall DmAllocatePoolWithTag(ULONG cb, ULONG tag)
 PVOID DmAllocatePoolTypeWithTag(ULONG cb, ULONG tag, ULONG type)
 {
 	return ExAllocatePoolTypeWithTag(cb, tag, type);
-}
-
-VOID __stdcall DmFreePool(PVOID p)
-{
-	ExFreePool(p);
 }
 
 DMHRAPI DmGetXboxName(LPSTR szName, LPDWORD pcch)
@@ -177,99 +91,11 @@ DMHRAPI DmGetXbeInfoEx(LPCSTR szName, PDM_XBE pdxbe, DWORD dwFlags)
 	return XBDM_NOERR;
 }
 
-DMHRAPI DmGetMemory(LPCVOID lpbAddr, DWORD cb, LPVOID lpbBuf,
-    LPDWORD pcbRet)
-{
-	DWORD page;
-	DWORD addr;
-	LPCSTR lpBuf = (LPCSTR)lpbBuf;
-	LPSTR lpAddr = (LPSTR)lpbAddr;
-	BOOL pageValid = TRUE;
-
-	if(!lpbBuf)
-		return E_INVALIDARG;
-
-	addr = (DWORD)lpbAddr;
-	page = addr + 0x1000;
-
-	while(pageValid && (addr < (DWORD)lpbAddr + cb))
-	{
-		if((addr ^ page) & 0xFFFFF000)
-		{
-			page = addr & 0xFFFFF000;
-			pageValid = MmIsAddressValid((LPVOID)addr);
-		}
-
-		if(pageValid)
-			pageValid = FGetMemory(addr, (PBYTE)lpBuf);
-
-		lpBuf++;
-		addr++;
-	}
-
-	if(!pageValid)
-		return XBDM_MEMUNMAPPED;
-
-	return XBDM_NOERR;
-}
-
-DMHRAPI DmSetMemory(LPVOID lpbAddr, DWORD cb, LPCVOID lpbBuf,
-    LPDWORD pcbRet)
-{
-	DWORD page;
-	DWORD addr;
-	LPCSTR lpBuf = (LPCSTR)lpbBuf;
-	LPSTR lpAddr = (LPSTR)lpbAddr;
-	BOOL pageValid = TRUE;
-
-	if(!lpbBuf)
-		return E_INVALIDARG;
-
-	addr = (DWORD)lpbAddr;
-	page = addr + 0x1000;
-
-	while(pageValid && (addr < (DWORD)lpbAddr + cb))
-	{
-		if((addr ^ page) & 0xFFFFF000)
-		{
-			page = addr & 0xFFFFF000;
-			pageValid = MmIsAddressValid((LPVOID)addr);
-		}
-
-		if(pageValid)
-			pageValid = FSetMemory(addr, *lpBuf);
-
-		lpBuf++;
-		addr++;
-	}
-
-	if(!pageValid)
-		return XBDM_MEMUNMAPPED;
-
-	return XBDM_NOERR;
-}
-
 typedef struct _DM_WALK_MODULES
 {
 	LIST_ENTRY Link;
 	DMN_MODLOAD_EX pdml;
 } DM_WALK_MODULES;
-
-DWORD g_ = 0;
-DMHRAPI DmWalkLoadedModules(PDM_WALK_MODULES *ppdwm, PDMN_MODLOAD pdml)
-{
-	HRESULT hr;
-	DMN_MODLOAD_EX dml;
-
-	dml.SizeOfStruct = sizeof(DMN_MODLOAD_EX);
-
-	hr = DmWalkLoadedModulesEx(ppdwm, &dml);
-
-	if(pdml)
-		memcpy(pdml, dml.Name, sizeof(DMN_MODLOAD));
-
-	return hr;
-}
 
 DMHRAPI DmWalkLoadedModulesEx(PDM_WALK_MODULES *ppdwm, PDMN_MODLOAD_EX pdml)
 {
@@ -339,7 +165,7 @@ DMHRAPI DmWalkLoadedModulesEx(PDM_WALK_MODULES *ppdwm, PDMN_MODLOAD_EX pdml)
 
 		if(FAILED(hr))
 		{
-			DmCloseLoadedModules(*ppdwm);
+			CloseWalkList(*ppdwm);
 			*ppdwm = NULL;
 		}
 	}
@@ -348,50 +174,28 @@ DMHRAPI DmWalkLoadedModulesEx(PDM_WALK_MODULES *ppdwm, PDMN_MODLOAD_EX pdml)
 	{
 		// Take an entry, copy the data, remove from list, free the memory
 		ple = ((PLIST_ENTRY)*ppdwm)->Flink;
+		plemod = ple->Flink;
 
-		if(ple->Flink == ple->Blink)
+		if(plemod == ple->Blink)
 			hr = XBDM_ENDOFLIST;
 
 		memcpy(pdml, &CONTAINING_RECORD(ple, DM_WALK_MODULES, Link)->pdml, sizeof(DMN_MODLOAD_EX));
 
-		ple->Flink->Blink = ple->Blink;
+		plemod->Blink = ple->Blink;
 		ple->Blink->Flink = ple->Flink;
 
-		DmFreePool(CONTAINING_RECORD(ple, DM_WALK_MODULES, Link));
+		ExFreePool(CONTAINING_RECORD(ple, DM_WALK_MODULES, Link));
 	}
 
 	return hr;
 }
 
-DMHRAPI DmCloseLoadedModules(PDM_WALK_MODULES pdwm)
-{
-	PLIST_ENTRY ple;
-	PDM_WALK_MODULES pdwm2;
-
-	if(!pdwm)
-		return E_INVALIDARG;
-
-	ple = ((PLIST_ENTRY)pdwm)->Flink;
-	while(ple != (PLIST_ENTRY)pdwm)
-	{
-		pdwm2 = CONTAINING_RECORD(ple, DM_WALK_MODULES, Link);
-
-		ple->Flink->Blink = ple->Blink;
-		ple->Blink->Flink = ple->Flink;
-		ple = ple->Flink;
-
-		DmFreePool(pdwm2);
-	}
-
-	DmFreePool(pdwm);
-
-	return XBDM_NOERR;
-}
 typedef struct _DM_WALK_MODSECT
 {
 	LIST_ENTRY Link;
 	DMN_SECTIONLOAD pdml;
 } DM_WALK_MODSECT;
+
 DMHRAPI DmWalkModuleSections(PDM_WALK_MODSECT *ppWalkModSect, LPCSTR lzModName, PDMN_SECTIONLOAD pSecLoad)
 {
 	BYTE irql;
@@ -458,7 +262,7 @@ DMHRAPI DmWalkModuleSections(PDM_WALK_MODSECT *ppWalkModSect, LPCSTR lzModName, 
 
 		if(FAILED(hr))
 		{
-			DmCloseModuleSections(*ppWalkModSect);
+			CloseWalkList(*ppWalkModSect);
 			*ppWalkModSect = FALSE;
 		}
 	}
@@ -476,40 +280,10 @@ DMHRAPI DmWalkModuleSections(PDM_WALK_MODSECT *ppWalkModSect, LPCSTR lzModName, 
 		ple->Flink->Blink = ple->Blink;
 		ple->Blink->Flink = ple->Flink;
 
-		DmFreePool(CONTAINING_RECORD(ple, DM_WALK_MODULES, Link));
+		ExFreePool(CONTAINING_RECORD(ple, DM_WALK_MODULES, Link));
 	}
 
 	return hr;
-}
-
-DMHRAPI DmCloseModuleSections(PDM_WALK_MODSECT pWalkMod)
-{
-	PLIST_ENTRY ple;
-	PDM_WALK_MODSECT pdwm2;
-
-	if(!pWalkMod)
-		return E_INVALIDARG;
-
-	ple = ((PLIST_ENTRY)pWalkMod)->Flink;
-	while(ple != (PLIST_ENTRY)pWalkMod)
-	{
-		pdwm2 = CONTAINING_RECORD(ple, DM_WALK_MODSECT, Link);
-
-		ple->Flink->Blink = ple->Blink;
-		ple->Blink->Flink = ple->Flink;
-		ple = ple->Flink;
-
-		DmFreePool(pdwm2);
-	}
-
-	DmFreePool(pWalkMod);
-
-	return XBDM_NOERR;
-}
-
-DMHRAPI DmReboot(DWORD dwFlags)
-{
-	return DmRebootEx(dwFlags, NULL, NULL, NULL);
 }
 
 ULONG __stdcall DmBootThread(LPVOID param)
@@ -684,27 +458,6 @@ DMHRAPI DmMapDevkitDrive()
 		return (RtlNtStatusToDosError(st) & 0xFFFF) | 0x80070000;
 
 	return S_OK;
-}
-
-DMHRAPI DmSetDumpMode(DWORD dwDumpMode)
-{
-	if(dwDumpMode > DM_DUMPMODE_DISABLED)
-		return E_INVALIDARG;
-
-	g_dmGlobals.dwDumpMode = dwDumpMode;
-	g_dmGlobals.bDirty = TRUE;
-	
-	return XBDM_NOERR;
-}
-
-DMHRAPI DmGetDumpMode(DWORD * pdwDumpMode)
-{
-	if(!pdwDumpMode)
-		return E_INVALIDARG;
-
-	*pdwDumpMode = g_dmGlobals.dwDumpMode;
-
-	return XBDM_NOERR;
 }
 
 HRESULT FGetModuleHandle(LPCSTR ModuleName, PLDR_DATA_TABLE_ENTRY *ppdte, BOOL bSpinLock)
@@ -977,20 +730,7 @@ DMHRAPI DmContinueThread(DWORD dwThreadId, BOOL fException)
 	return hr;
 }
 
-DMHRAPI DmStopOn(DWORD dwStopFlags, BOOL fStop)
-{
-	// We should probably be synchronizing this for when titles feel like being dicks and not synchronizing
-	// Oh well :/
-
-	if(fStop)
-		g_dmGlobals.dwStopFlags |= dwStopFlags;
-	else
-		g_dmGlobals.dwStopFlags &= ~dwStopFlags;
-
-	return XBDM_NOERR;
-}
-
-DMHRAPI DmIsThreadStopped(DWORD dwThreadId, PDM_THREADSTOP pdmts)
+HRESULT HrThreadStopped(DWORD dwThreadId, PDM_THREADSTOP pdmts)
 {
 	PKTHREAD pthr;
 	DMTD *pdmtd;
@@ -1054,32 +794,6 @@ DMHRAPI DmIsThreadStopped(DWORD dwThreadId, PDM_THREADSTOP pdmts)
 	ObDereferenceObject(pthr);
 
 	return hr;
-}
-
-DMHRAPI DmSuspendThread(DWORD dwThreadId)
-{
-	PKTHREAD pthr;
-
-	if(FAILED(ObLookupAnyThreadByThreadId(dwThreadId, &pthr)))
-		return XBDM_NOTHREAD;
-
-	KeSuspendThread(pthr);
-	ObDereferenceObject(pthr);
-
-	return XBDM_NOERR;
-}
-
-DMHRAPI DmResumeThread(DWORD dwThreadId)
-{
-	PKTHREAD pthr;
-
-	if(FAILED(ObLookupAnyThreadByThreadId(dwThreadId, &pthr)))
-		return XBDM_NOTHREAD;
-
-	KeResumeThread(pthr);
-	ObDereferenceObject(pthr);
-
-	return XBDM_NOERR;
 }
 
 DMHRAPI DmGetSystemInfo(PDM_SYSTEM_INFO pdmGetSystemInfo)

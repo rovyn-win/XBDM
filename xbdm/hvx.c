@@ -5,20 +5,30 @@
 
 // I need to clean this up ;_;
 
+// The expansion isn't part of this source. Without it, every hypervisor call
+// fails instead of reaching the hypervisor, which could freeze the console.
+#define HVX_EXPANSION 0 // Change to 1 if you add it below
+
 // Sorry
-const BYTE HvPeekPokeExp[] = {
+const BYTE HvPeekPokeExp[0x340] = {
 	0x00, 0x00, 0x00, 0x00
 };
 
 // Sorry
-const BYTE HvPeekPokeExp2[] = { // Encrypted
+const BYTE HvPeekPokeExp2[0x340] = { // Encrypted
 	0x00, 0x00, 0x00, 0x00
 };
+
+#if HVX_EXPANSION
+#define HvxSystemCall __asm { sc }
+#else
+#define HvxSystemCall __asm { li r3, -1 }
+#endif
 
 // These service numbers stop at the kernels of 2012. Later ones moved them again:
 // 17559 installs with 0x72.
 #define HvxCall QWORD _declspec(naked)
-static HvxCall HvxExpansionInstall(DWORD PhysicalAddress, DWORD CodeSize) {
+HvxCall HvxExpansionInstall(DWORD PhysicalAddress, DWORD CodeSize) {
 	
 	if(XboxKrnlVersion->Build == 9199) {
 		__asm { li r0, 0x76 }
@@ -28,13 +38,11 @@ static HvxCall HvxExpansionInstall(DWORD PhysicalAddress, DWORD CodeSize) {
 		__asm { li r0, 0x6F }
 	}
 
-	__asm {
-		sc
-		blr
-	}
+	HvxSystemCall
+	__asm { blr }
 }
 
-static HvxCall HvxExpansionCall(DWORD ExpansionId, QWORD Param1, QWORD Param2, QWORD Param3, QWORD Param4) {
+HvxCall HvxExpansionCall(DWORD ExpansionId, QWORD Param1, QWORD Param2, QWORD Param3, QWORD Param4) {
 	
 	if(XboxKrnlVersion->Build == 9199) {
 		__asm { li r0, 0x77 }
@@ -44,10 +52,8 @@ static HvxCall HvxExpansionCall(DWORD ExpansionId, QWORD Param1, QWORD Param2, Q
 		__asm { li r0, 0x70 }
 	}
 
-	__asm {
-		sc	
-		blr
-	}
+	HvxSystemCall
+	__asm { blr }
 }
 
 HRESULT HvInitialize() {
@@ -55,10 +61,6 @@ HRESULT HvInitialize() {
 	VOID* pPhysExp;
 	DWORD physExpAdd;
 	HRESULT result;
-
-	// The expansion isn't part of this source, so there may be nothing to install
-	if(!*(LPDWORD)HvPeekPokeExp)
-		return E_NOTIMPL;
 
 	// Allocate physcial memory for this expansion
 	pPhysExp = XPhysicalAlloc(0x1000, MAXULONG_PTR, 0, PAGE_READWRITE);

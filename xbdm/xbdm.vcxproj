@@ -1,4 +1,4 @@
-ï»¿<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="CodeAnalysis|Xbox 360">
@@ -316,7 +316,7 @@
       <EntryPointSymbol>_DllMainCRTStartup</EntryPointSymbol>
       <BaseAddress>0x91000000</BaseAddress>
       <FixedBaseAddress>true</FixedBaseAddress>
-      <AdditionalOptions>/dll /align:128,4096 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/dll /align:128,4096 /order:@order.txt %(AdditionalOptions)</AdditionalOptions>
     </Link>
     <ImageXex>
       <ConfigurationFile>xex.xml</ConfigurationFile>
@@ -324,6 +324,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <None Include="dm.def" />
+    <None Include="order.txt" />
     <None Include="xex.xml" />
     <None Include="xexd.xml" />
   </ItemGroup>
@@ -337,6 +338,7 @@
     <ClCompile Include="file.c" />
     <ClCompile Include="hvx.c" />
     <ClCompile Include="ini.c" />
+    <ClCompile Include="dmextra.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="dmbreak.h" />

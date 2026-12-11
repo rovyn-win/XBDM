@@ -25,15 +25,15 @@
 
 #define CONNECTION_MAX 8
 
-// JRPC2 detours one of two legacy entries to extend the consolefeatures command.
-// This is the 2012 build's. It continues to the other one at 0x9100BE30, which
-// continues to HrGetConsoleFeatures.
-#define JRPC_LEGACY_CONSOLE_FEATURES ((PDM_CMDPROC)0x9100B820)
-// The same for its getfile command filter: 0x9100DB20, 0x9100E008, HrGetFile.
-#define JRPC_LEGACY_GETFILE ((PDM_CMDPROC)0x9100DB20)
+#define DMPL_PRIV_HVX (DMPL_PRIV_CONTROL | 0x0020) // Hypervisor expansion is required
+#define DMPL_PRIV_HVX_MASK 0x0020
 
-#define DM_BUILTIN_COMMANDS 61 // Update this when adding or removing commands in rgbcmd
-#define DM_MAX_COMMANDS 100 // Built-in commands, and those registered by plugins
+#define DM_BUILTIN_COMMANDS 63 // Entries in rgbcmd. Plugins register theirs in dmextra.c
+
+// Does nothing. It fills functions up to their size in the 2012 build, so that
+// what follows them keeps its address.
+#define DM_NOP __emit(0x60000000);
+#define DM_NOP4 DM_NOP DM_NOP DM_NOP DM_NOP
 
 // Default custom data, contains useful stuffs
 typedef struct _DMCD
@@ -157,13 +157,19 @@ typedef struct _DMCR
 extern char *rgszDumpMode[];
 extern DMCMD rgbcmd[];
 extern int cchcmd;
-extern const int cchcmdmax;
 extern DMREG rgbregs[];
 extern int cchregs;
 
 ULONG __stdcall ServerThread(LPVOID lpParam);
 int FSendLine(SOCKET s, LPCSTR fmt, ...);
+int SendHrSzResp(SOCKET s, HRESULT hr, LPCSTR szResp, LPSTR szBuf);
+LPCSTR SzStdResponse(HRESULT hr);
 VOID FStopServ();
+
+// dmextra.c
+LPCSTR SzNextCommand(DWORD *pi);
+VOID DoPluginCommand(PDMCONN pdmc, DWORD cch, LPSTR sz, LPSTR szResp, DWORD cchResp,
+	LPSTR szUnknown);
 
 // coz.c
 VOID CozListObjects(LPCSTR szDirectory, SOCKET s);

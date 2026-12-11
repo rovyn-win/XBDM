@@ -1161,9 +1161,6 @@ ULONG_PTR DmpSetHardwareBreakpoint(DWORD Context)
 	if(Context)
 		KeSetSpecialPurposeRegister(SPR_DABRX, 3); // break enabled
 #else
-	if(!g_dmGlobals.bHypervisorEnabled)
-		return Context;
-
 	if(!Context)
 		HvPokeSPR(SPR_DABRX, 0); // break disabled
 
